@@ -3,469 +3,362 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>MINHCRAFT WORLD 2.0</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AWM Battle Online</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101b27;color:white;font-family:Arial,sans-serif;text-align:center}
-header{padding:10px;background:#172d3e;border-bottom:3px solid #405b43}
-h1{margin:4px;color:#a9f078;font-size:25px;text-shadow:2px 3px #294323}
-small{color:#c6d5dc}
-#hud{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;padding:9px;background:#263b47}
-.stat{background:#152631;padding:7px 12px;border-radius:8px}
-#game{display:block;width:100%;max-width:960px;margin:auto;background:#78bde7;image-rendering:pixelated;touch-action:none}
-.panel{max-width:960px;margin:auto;padding:8px;background:#1c2d39}
-button,select{background:#405c4a;color:white;border:2px solid #718b68;border-radius:7px;padding:10px;margin:3px;font-weight:bold;font-size:14px}
-button:active{background:#718b68}
-button.active{border:3px solid #ffe46b;background:#667d45}
-#inventory{display:flex;justify-content:center;flex-wrap:wrap;gap:5px}
-.slot{min-width:72px;background:#344957;border:2px solid #758a8e;padding:7px;border-radius:6px}
-.slot.selected{border:3px solid yellow}
-#message{min-height:22px;color:#ffe78a;padding:4px}
-.controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;touch-action:none}
-.controls button{font-size:21px;min-width:65px;min-height:52px}
-#crafts{display:flex;justify-content:center;flex-wrap:wrap}
-footer{padding:12px;color:#aabac3;font-size:12px}
+body{margin:0;overflow:hidden;background:#111;font-family:Arial}
+canvas{display:block}
+#menu{
+ position:fixed;inset:0;z-index:5;background:linear-gradient(#101b29dd,#080b12ee);
+ display:flex;justify-content:center;align-items:center;color:white;
+}
+.panel{
+ width:min(390px,92%);padding:28px;background:#182638;
+ border:2px solid #7895b2;border-radius:12px;text-align:center
+}
+h1{color:#ffca52;font-size:36px}
+input{
+ width:100%;padding:13px;margin:7px 0;
+ border:1px solid #7895b2;border-radius:5px;font-size:16px
+}
+button{
+ padding:13px 22px;background:#c58b28;color:white;
+ border:0;border-radius:5px;font-size:17px;font-weight:bold;cursor:pointer
+}
+#hud{position:fixed;inset:0;pointer-events:none;color:white;text-shadow:1px 2px black}
+#health{position:absolute;bottom:25px;left:25px;font-size:22px}
+#ammo{position:absolute;bottom:25px;right:25px;font-size:25px}
+#room{position:absolute;top:15px;left:15px}
+#cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:24px}
+#players{position:absolute;top:15px;right:15px;text-align:right}
+#notice{position:absolute;top:45%;width:100%;text-align:center;font-size:24px}
+#scope{
+ display:none;position:absolute;inset:0;
+ border:100px solid #000a;border-radius:50%;
+ box-shadow:inset 0 0 0 2px white;
+}
+#status{font-size:13px;color:#c9d8e8;min-height:20px}
 </style>
 </head>
 <body>
-
-<header>
-<h1>⛏️ MINHCRAFT WORLD 2.0</h1>
-<small>Khám phá • Sinh tồn • Xây dựng • Sáng tạo</small>
-</header>
+<div id="menu">
+ <div class="panel">
+  <h1>🎯 AWM BATTLE</h1>
+  <p>ONLINE MULTIPLAYER</p>
+  <input id="nickname" maxlength="16" placeholder="Tên người chơi">
+  <input id="room" maxlength="24" value="PHONG1" placeholder="Mã phòng">
+  <input id="url" placeholder="Supabase Project URL">
+  <input id="key" placeholder="Supabase anon/public key">
+  <button id="join">VÀO TRẬN</button>
+  <p id="status">Nhập cấu hình Supabase để kết nối.</p>
+  <small>WASD di chuyển · Chuột ngắm · Click bắn · Shift chạy · R nạp đạn</small>
+ </div>
+</div>
 
 <div id="hud">
-<div class="stat">❤️ Máu: <span id="hp">100</span></div>
-<div class="stat">🍗 Đói: <span id="food">100</span></div>
-<div class="stat">🌞 <span id="clock">Ngày</span></div>
-<div class="stat">⭐ <span id="modeText">Sinh tồn</span></div>
+ <div id="room">AWM BATTLE</div>
+ <div id="players">Người chơi: 1</div>
+ <div id="cross">+</div>
+ <div id="scope"></div>
+ <div id="health">❤️ 100 HP</div>
+ <div id="ammo">🔫 5 / 5</div>
+ <div id="notice"></div>
 </div>
 
-<canvas id="game" width="960" height="540"></canvas>
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {createClient} from
+'https://esm.sh/@supabase/supabase-js@2';
 
-<div class="panel">
-  <select id="mode">
-    <option value="survival">⚔️ Sinh tồn</option>
-    <option value="creative">✨ Sáng tạo</option>
-  </select>
-  <select id="map">
-    <option value="forest">🌳 Rừng xanh</option>
-    <option value="desert">🏜️ Sa mạc</option>
-    <option value="snow">❄️ Vùng tuyết</option>
-  </select>
-  <button onclick="newWorld()">🌍 Tạo thế giới</button>
-  <button onclick="saveGame()">💾 Lưu</button>
-  <button onclick="loadGame()">📂 Tải game</button>
-</div>
+const $=id=>document.getElementById(id);
+let db,channel,playing=false;
+let myId=crypto.randomUUID();
+let nickname='',room='',ammo=5,hp=100;
+let reloading=false,zoom=false;
+let lastShot=0,lastSync=0;
+let yaw=0,pitch=0,vy=0;
+const keys={};
+const remotes=new Map();
 
-<div class="panel">
-<strong>🎒 TÚI ĐỒ</strong>
-<div id="inventory"></div>
-</div>
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9ab7c9);
+scene.fog=new THREE.Fog(0x9ab7c9,35,100);
 
-<div class="panel">
-<strong>🔨 CHẾ TẠO</strong>
-<div id="crafts">
-<button onclick="craft('wood')">🪵 Gỗ → 4 ván</button>
-<button onclick="craft('pick')">⛏️ Cuốc đá</button>
-<button onclick="craft('sword')">⚔️ Kiếm</button>
-<button onclick="craft('axe')">🪓 Rìu</button>
-<button onclick="craft('food')">🍎 Thức ăn</button>
-</div>
-</div>
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,200);
+camera.position.set(0,2,8);
 
-<div class="panel">
-<strong>🎮 ĐIỀU KHIỂN</strong>
-<div class="controls">
-<button id="left">⬅️</button>
-<button id="jump">⬆️</button>
-<button id="right">➡️</button>
-<button onclick="attack()">⚔️</button>
-</div>
-<div class="controls">
-<button onclick="setAction('break')" id="breakBtn" class="active">⛏️ Đào</button>
-<button onclick="setAction('place')" id="placeBtn">🧱 Xây</button>
-<button onclick="setAction('hit')">⚔️ Đánh</button>
-</div>
-<p style="font-size:12px">Chạm vào khối để đào hoặc xây. Máy tính: A/D hoặc ←/→, Space để nhảy.</p>
-</div>
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+document.body.appendChild(renderer.domElement);
 
-<div id="message">Chào mừng đến MINHCRAFT WORLD!</div>
+scene.add(new THREE.HemisphereLight(0xffffff,0x556677,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(10,30,10);
+scene.add(sun);
 
-<footer>MINHCRAFT WORLD 2.0 • Game sandbox pixel art</footer>
-
-<script>
-const canvas=document.getElementById("game");
-const ctx=canvas.getContext("2d");
-const TILE=30,W=100,H=45;
-const names={
-grass:"🟩 Cỏ",dirt:"🟫 Đất",stone:"⬜ Đá",
-wood:"🪵 Gỗ",leaves:"🌿 Lá",sand:"🟨 Cát",
-snow:"❄️ Tuyết",coal:"⚫ Than",iron:"🔩 Sắt",
-gold:"🟡 Vàng",diamond:"💎 Kim cương",
-plank:"🪚 Ván",apple:"🍎 Táo",pick:"⛏️ Cuốc",
-sword:"⚔️ Kiếm",axe:"🪓 Rìu"
-};
-const colors={
-grass:"#58ad45",dirt:"#89502e",stone:"#858c94",
-wood:"#98602e",leaves:"#287b3b",sand:"#d8c27d",
-snow:"#e8f5ff",coal:"#333a45",iron:"#b4a7a0",
-gold:"#efbd38",diamond:"#54e2dd",plank:"#bd8750"
-};
-let world=[],inventory={},selected="dirt",action="break";
-let player={x:150,y:200,vx:0,vy:0,hp:100,food:100,ground:false};
-let monsters=[],camera=0,day=0,frame=0;
-let mapType="forest",mode="survival",audio=null;
-let keys={left:false,right:false};
-let lastMessage="";
-
-function say(s){
- lastMessage=s;
- document.getElementById("message").textContent=s;
+function box(x,y,z,sx,sy,sz,color){
+ const m=new THREE.Mesh(
+  new THREE.BoxGeometry(sx,sy,sz),
+  new THREE.MeshLambertMaterial({color})
+ );
+ m.position.set(x,y,z);
+ scene.add(m);
+ return m;
 }
-function sound(freq=300,duration=.08){
- try{
-  audio=audio||new(window.AudioContext||window.webkitAudioContext)();
-  if(audio.state==="suspended")audio.resume();
-  let o=audio.createOscillator(),g=audio.createGain();
-  o.frequency.value=freq;
-  o.connect(g);g.connect(audio.destination);
-  g.gain.setValueAtTime(.08,audio.currentTime);
-  g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);
-  o.start();o.stop(audio.currentTime+duration);
- }catch(e){}
-}
-function resetInventory(){
- inventory={grass:0,dirt:12,stone:0,wood:3,leaves:0,
- sand:0,snow:0,coal:0,iron:0,gold:0,diamond:0,
- plank:0,apple:2,pick:0,sword:0,axe:0};
-}
-function groundHeight(x){
- return 23+Math.floor(Math.sin(x*.13)*2+Math.sin(x*.035)*3);
-}
-function newWorld(){
- mapType=document.getElementById("map").value;
- mode=document.getElementById("mode").value;
- world=[];
- monsters=[];
- resetInventory();
- player={x:150,y:300,vx:0,vy:0,hp:100,food:100,ground:false};
- camera=0;day=0;frame=0;
 
- for(let y=0;y<H;y++){
-  world[y]=[];
-  for(let x=0;x<W;x++){
-   let g=groundHeight(x);
-   let type;
-   if(y<g)type=null;
-   else if(y===g)type=mapType==="desert"?"sand":mapType==="snow"?"snow":"grass";
-   else if(y<g+4)type=mapType==="desert"?"sand":"dirt";
-   else type="stone";
-
-   if(y>=g+5 && Math.random()<.035){
-    let r=Math.random();
-    type=r<.55?"coal":r<.8?"iron":r<.94?"gold":"diamond";
-   }
-   world[y][x]=type;
-  }
- }
- if(mapType!=="desert"){
-  for(let x=5;x<W-4;x++){
-   if(Math.random()<.09){
-    let g=groundHeight(x);
-    for(let j=1;j<=3;j++)world[g-j][x]="wood";
-    for(let yy=g-5;yy<g-2;yy++)
-     for(let xx=x-2;xx<=x+2;xx++)
-      if(Math.abs(xx-x)+Math.abs(yy-(g-4))<4 && world[yy][xx]===null)
-       world[yy][xx]="leaves";
-   }
-  }
- }
- renderInventory();
- say("Thế giới mới đã được tạo!");
- sound(500);
+// Bản đồ đấu súng
+box(0,-.5,0,60,1,60,0x657c54);
+for(let i=0;i<20;i++){
+ const x=Math.random()*48-24;
+ const z=Math.random()*48-24;
+ box(x,1,z,3,2,3,0x858b91);
+ box(x,2.2,z,3,.4,3,0x505b63);
 }
-function tile(x,y){
- if(x<0||x>=W||y>=H)return "stone";
- if(y<0)return null;
- return world[y][x];
+for(let i=0;i<12;i++){
+ const x=Math.random()*48-24,z=Math.random()*48-24;
+ box(x,1.5,z,1,3,1,0x795334);
 }
-function solid(x,y){return tile(x,y)!==null}
-function collision(x,y){
- let l=Math.floor(x/TILE),r=Math.floor((x+19)/TILE);
- let t=Math.floor(y/TILE),b=Math.floor((y+29)/TILE);
- for(let yy=t;yy<=b;yy++)
-  for(let xx=l;xx<=r;xx++)
-   if(solid(xx,yy))return true;
- return false;
+
+// Người chơi
+const playerBody=new THREE.Group();
+const body=new THREE.Mesh(
+ new THREE.BoxGeometry(.65,1.25,.4),
+ new THREE.MeshLambertMaterial({color:0x287ac2})
+);
+body.position.y=.7;
+playerBody.add(body);
+const head=new THREE.Mesh(
+ new THREE.SphereGeometry(.23,12,10),
+ new THREE.MeshLambertMaterial({color:0xe6b58b})
+);
+head.position.y=1.5;
+playerBody.add(head);
+scene.add(playerBody);
+
+const raycaster=new THREE.Raycaster();
+raycaster.far=90;
+
+function makeRemote(id,name){
+ const g=new THREE.Group();
+ const b=new THREE.Mesh(
+  new THREE.BoxGeometry(.65,1.25,.4),
+  new THREE.MeshLambertMaterial({color:0xb43a36})
+ );
+ b.position.y=.7;g.add(b);
+ const h=new THREE.Mesh(
+  new THREE.SphereGeometry(.23,12,10),
+  new THREE.MeshLambertMaterial({color:0xe6b58b})
+ );
+ h.position.y=1.5;g.add(h);
+ scene.add(g);
+ remotes.set(id,{group:g,name});
+ return g;
 }
-function update(){
- frame++;
- day+=.00012;
- if(day>1)day=0;
- mode=document.getElementById("mode").value;
- document.getElementById("modeText").textContent=mode==="creative"?"Sáng tạo":"Sinh tồn";
 
- player.vx=0;
- if(keys.left)player.vx=-3.5;
- if(keys.right)player.vx=3.5;
- player.x+=player.vx;
- if(collision(player.x,player.y))player.x-=player.vx;
-
- player.vy=Math.min(player.vy+.45,11);
- player.y+=player.vy;
- if(collision(player.x,player.y)){
-  if(player.vy>0)player.ground=true;
-  player.y-=player.vy;
-  player.vy=0;
- }else player.ground=false;
-
- if(player.y>H*TILE){
-  player.y=100;player.vy=0;
-  if(mode==="survival")player.hp-=10;
- }
-
- if(frame%600===0 && mode==="survival"){
-  player.food=Math.max(0,player.food-1);
-  if(player.food===0)player.hp--;
- }
- if(player.hp<=0){
-  player.hp=100;player.food=70;
-  player.x=150;player.y=200;
-  say("Bạn đã hồi sinh!");
- }
- if(frame%700===0 && day>.5 && mode==="survival"){
-  let x=Math.floor((player.x+700)/TILE);
-  monsters.push({x:x*TILE,y:(groundHeight(x)-1)*TILE,hp:30});
- }
- updateMonsters();
- camera=Math.max(0,Math.min(W*TILE-960,player.x-450));
- document.getElementById("hp").textContent=player.hp;
- document.getElementById("food").textContent=player.food;
- document.getElementById("clock").textContent=day<.5?"Ngày":"Đêm";
+function removeRemote(id){
+ const p=remotes.get(id);
+ if(p){scene.remove(p.group);remotes.delete(id);}
 }
-function updateMonsters(){
- monsters.forEach(m=>{
-  if(Math.abs(m.x-player.x)<550){
-   m.x+=Math.sign(player.x-m.x)*.7;
-   if(Math.abs(m.x-player.x)<25 && frame%70===0 && mode==="survival"){
-    player.hp-=5;sound(100);
-    say("Zombie đã tấn công bạn!");
-   }
-  }
- });
- monsters=monsters.filter(m=>m.hp>0 && Math.abs(m.x-player.x)<1000);
+
+function updateHUD(){
+ $('health').textContent='❤️ '+hp+' HP';
+ $('ammo').textContent='🔫 '+ammo+' / 5'+(reloading?' · Đang nạp':'');
+ $('players').textContent='Người chơi: '+(remotes.size+1);
 }
-function draw(){
- ctx.clearRect(0,0,960,540);
- let night=day>.5;
- let sky=ctx.createLinearGradient(0,0,0,540);
- sky.addColorStop(0,night?"#111d40":"#66b9ed");
- sky.addColorStop(1,night?"#36465a":"#d2edff");
- ctx.fillStyle=sky;ctx.fillRect(0,0,960,540);
 
- // Stars
- if(night){
-  ctx.fillStyle="white";
-  for(let i=0;i<55;i++){
-   let x=(i*173+frame*.03)%960,y=(i*47)%240;
-   ctx.fillRect(x,y,2,2);
-  }
- }
- // Sun or moon
- ctx.fillStyle=night?"#e6e9ff":"#ffe77b";
- ctx.beginPath();ctx.arc(night?760:780,85,30,0,Math.PI*2);ctx.fill();
-
- // Distant hills
- for(let i=0;i<8;i++){
-  ctx.fillStyle=night?"#263b4b":"#7dbb81";
-  ctx.beginPath();
-  ctx.moveTo(i*170-camera*.2,400);
-  ctx.lineTo(i*170+80-camera*.2,220);
-  ctx.lineTo(i*170+180-camera*.2,400);
-  ctx.fill();
- }
-
- let start=Math.floor(camera/TILE);
- for(let y=0;y<H;y++){
-  for(let x=start;x<start+34&&x<W;x++){
-   let b=tile(x,y);
-   if(!b)continue;
-   let sx=x*TILE-camera,sy=y*TILE;
-   ctx.fillStyle=colors[b]||"#888";
-   ctx.fillRect(sx,sy,TILE,TILE);
-   ctx.strokeStyle="rgba(0,0,0,.15)";
-   ctx.strokeRect(sx,sy,TILE,TILE);
-   if(b==="grass"){
-    ctx.fillStyle="#83d85c";
-    ctx.fillRect(sx,sy,TILE,5);
-   }
-   if(b==="stone"||b==="coal"||b==="iron"||b==="gold"||b==="diamond"){
-    ctx.fillStyle=b==="stone"?"#a9b0b4":colors[b];
-    ctx.fillRect(sx+7,sy+7,5,5);
-    ctx.fillRect(sx+19,sy+18,6,5);
-   }
-   if(b==="wood"){
-    ctx.fillStyle="#d49a51";
-    ctx.fillRect(sx+10,sy,4,TILE);
-   }
-  }
- }
- // Monsters
- monsters.forEach(m=>{
-  let x=m.x-camera,y=m.y;
-  ctx.fillStyle="#4a9d4b";ctx.fillRect(x,y,24,28);
-  ctx.fillStyle="white";ctx.fillRect(x+4,y+5,5,5);
-  ctx.fillRect(x+15,y+5,5,5);
-  ctx.fillStyle="black";ctx.fillRect(x+6,y+6,3,3);
-  ctx.fillRect(x+17,y+6,3,3);
-  ctx.fillStyle="#333";ctx.fillRect(x+5,y+21,15,4);
- });
- // Player
- let x=player.x-camera,y=player.y;
- ctx.fillStyle="#efc18b";ctx.fillRect(x+3,y,18,15);
- ctx.fillStyle="#3e78c7";ctx.fillRect(x+2,y+15,20,15);
- ctx.fillStyle="#292323";ctx.fillRect(x+7,y+5,3,3);ctx.fillRect(x+16,y+5,3,3);
- ctx.fillStyle="#342b22";ctx.fillRect(x+2,y+28,8,6);ctx.fillRect(x+14,y+28,8,6);
-
- // Selected block label
- ctx.fillStyle="rgba(0,0,0,.55)";
- ctx.fillRect(10,10,180,32);
- ctx.fillStyle="white";ctx.font="16px Arial";
- ctx.fillText("Chọn: "+(names[selected]||selected),20,31);
-
- requestAnimationFrame(draw);
+function say(message){
+ $('notice').textContent=message;
+ setTimeout(()=>{if($('notice').textContent===message)$('notice').textContent=''},1800);
 }
-function renderInventory(){
- let box=document.getElementById("inventory");
- box.innerHTML="";
- Object.keys(inventory).forEach(k=>{
-  let d=document.createElement("button");
-  d.className="slot"+(selected===k?" selected":"");
-  d.innerHTML=(names[k]||k)+"<br>"+inventory[k];
-  d.onclick=()=>{selected=k;renderInventory()};
-  box.appendChild(d);
- });
-}
-function setAction(a){
- action=a;
- document.getElementById("breakBtn").classList.toggle("active",a==="break");
- document.getElementById("placeBtn").classList.toggle("active",a==="place");
-}
-function mine(x,y){
- let b=tile(x,y);
- if(!b)return;
- if(mode==="survival" && ["wood","leaves"].includes(b) && inventory.axe<1){
-  say("Cần rìu để khai thác gỗ nhanh hơn!");
- }
- if(mode==="survival" && ["stone","coal","iron","gold","diamond"].includes(b) && inventory.pick<1){
-  say("Bạn cần chế tạo cuốc để đào khoáng sản!");
+
+async function joinGame(){
+ const url=$('url').value.trim();
+ const key=$('key').value.trim();
+ nickname=$('nickname').value.trim()||'Player';
+ room=$('room').value.trim().toUpperCase()||'PHONG1';
+
+ if(!url||!key){
+  $('status').textContent='Bạn cần nhập Supabase URL và anon key.';
   return;
  }
- world[y][x]=null;
- if(mode==="creative" || inventory[b]!==undefined)inventory[b]++;
- renderInventory();sound(180);
-}
-function place(x,y){
- if(tile(x,y)!==null)return;
- if(mode==="survival" && (inventory[selected]||0)<=0){
-  say("Bạn không có khối này!");return;
+ $('join').disabled=true;
+ $('status').textContent='Đang kết nối...';
+
+ try{
+  db=createClient(url,key);
+  channel=db.channel('awm-room-'+room,{
+   config:{broadcast:{self:false},presence:{key:myId}}
+  });
+
+  channel.on('broadcast',{event:'state'},({payload})=>{
+   if(!payload||payload.id===myId)return;
+   let p=remotes.get(payload.id);
+   if(!p)makeRemote(payload.id,payload.name);
+   p=remotes.get(payload.id);
+   p.group.position.set(payload.x,0,payload.z);
+   p.group.rotation.y=payload.yaw;
+  });
+
+  channel.on('broadcast',{event:'shot'},({payload})=>{
+   if(payload?.target===myId){
+    hp=Math.max(0,hp-25);
+    updateHUD();
+    if(hp===0){
+     say('Bạn đã bị hạ! Đang hồi sinh...');
+     setTimeout(()=>{
+      hp=100;
+      camera.position.set(0,2,8);
+      updateHUD();
+     },2500);
+    }
+   }
+  });
+
+  channel.on('presence',{event:'leave'},({leftPresences})=>{
+   for(const p of leftPresences)removeRemote(p.id);
+   updateHUD();
+  });
+
+  const result=await channel.subscribe();
+  if(result!=='SUBSCRIBED')throw new Error('Không thể đăng ký phòng: '+result);
+
+  await channel.track({id:myId,name:nickname});
+  $('menu').style.display='none';
+  $('room').textContent='PHÒNG: '+room;
+  playing=true;
+  renderer.domElement.requestPointerLock();
+  say('Chào mừng '+nickname+'!');
+  updateHUD();
+ }catch(e){
+  $('status').textContent='Lỗi kết nối: '+e.message;
+  $('join').disabled=false;
  }
- if(collision(x*TILE,y*TILE))return;
- if(mode==="survival")inventory[selected]--;
- world[y][x]=selected;
- renderInventory();sound(450);
 }
-canvas.addEventListener("pointerdown",e=>{
- let r=canvas.getBoundingClientRect();
- let x=Math.floor(((e.clientX-r.left)*canvas.width/r.width+camera)/TILE);
- let y=Math.floor((e.clientY-r.top)*canvas.height/r.height/TILE);
- if(x<0||x>=W||y<0||y>=H)return;
- if(action==="break")mine(x,y);
- else if(action==="place")place(x,y);
- else attack();
+$('join').onclick=joinGame;
+
+document.addEventListener('pointerlockchange',()=>{
+ if(playing&&document.pointerLockElement!==renderer.domElement){
+  playing=false;
+  $('menu').style.display='flex';
+  $('join').disabled=false;
+ }
 });
-function attack(){
- let target=monsters.find(m=>Math.abs(m.x-player.x)<65);
- if(target){
-  target.hp-=inventory.sword>0?20:8;
-  sound(120);
-  say("Bạn đã tấn công zombie!");
- }else say("Không có quái vật ở gần!");
-}
-function craft(k){
- if(mode==="creative"){
-  inventory[k==="wood"?"plank":k]=Math.max(1,inventory[k==="wood"?"plank":k]||0);
-  renderInventory();say("Chế tạo thành công!");return;
+
+document.addEventListener('mousemove',e=>{
+ if(!playing)return;
+ yaw-=e.movementX*.002;
+ pitch-=e.movementY*.002;
+ pitch=Math.max(-1.35,Math.min(1.35,pitch));
+ camera.rotation.order='YXZ';
+ camera.rotation.set(pitch,yaw,0);
+});
+
+document.addEventListener('keydown',e=>{
+ keys[e.code]=true;
+ if(e.code==='KeyR')reload();
+});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('mousedown',e=>{
+ if(!playing)return;
+ if(e.button===2){
+  zoom=!zoom;
+  camera.fov=zoom?25:75;
+  camera.updateProjectionMatrix();
+  $('scope').style.display=zoom?'block':'none';
  }
- let need={},give={};
- if(k==="wood"){need.wood=1;give.plank=4}
- if(k==="pick"){need.plank=3;need.stone=3;give.pick=1}
- if(k==="sword"){need.plank=2;need.iron=2;give.sword=1}
- if(k==="axe"){need.plank=2;need.iron=2;give.axe=1}
- if(k==="food"){need.apple=1;give.food=20}
- for(let item in need){
-  if((inventory[item]||0)<need[item]){
-   say("Không đủ nguyên liệu để chế tạo!");return;
+ if(e.button===0)shoot();
+});
+
+function reload(){
+ if(reloading||ammo===5)return;
+ reloading=true;updateHUD();
+ setTimeout(()=>{ammo=5;reloading=false;updateHUD()},1800);
+}
+
+function shoot(){
+ const now=performance.now();
+ if(now-lastShot<1100||reloading||ammo<=0)return;
+ lastShot=now;
+ ammo--;updateHUD();
+
+ raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+ const targets=[...remotes.values()].map(p=>p.group);
+ const hit=raycaster.intersectObjects(targets,true)[0];
+
+ if(hit){
+  let target=hit.object;
+  while(target.parent&&!remotes.has(target.userData.id)){
+   if(target.parent===scene)break;
+   target=target.parent;
+  }
+  for(const [id,p] of remotes){
+   if(p.group===target){
+    channel.send({
+     type:'broadcast',event:'shot',
+     payload:{target:id,from:myId}
+    });
+    say('Đã bắn trúng '+p.name);
+    break;
+   }
   }
  }
- for(let item in need)inventory[item]-=need[item];
- for(let item in give){
-  if(item==="food")player.food=Math.min(100,player.food+give[item]);
-  else inventory[item]=(inventory[item]||0)+give[item];
+}
+
+function update(){
+ if(!playing)return;
+ const speed=keys.ShiftLeft?.19:.12;
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+ const move=new THREE.Vector3();
+ if(keys.KeyW)move.add(forward);
+ if(keys.KeyS)move.sub(forward);
+ if(keys.KeyD)move.add(right);
+ if(keys.KeyA)move.sub(right);
+ if(move.length())move.normalize().multiplyScalar(speed);
+ camera.position.add(move);
+
+ camera.position.x=Math.max(-27,Math.min(27,camera.position.x));
+ camera.position.z=Math.max(-27,Math.min(27,camera.position.z));
+
+ vy-=.012;
+ camera.position.y+=vy;
+ if(camera.position.y<1.7){
+  camera.position.y=1.7;vy=0;
  }
- renderInventory();sound(650);say("Chế tạo thành công!");
-}
-function saveGame(){
- try{
-  localStorage.setItem("minhcraftSave",JSON.stringify({
-   world,inventory,player,day,mapType,mode,monsters
-  }));
-  say("Đã lưu thế giới thành công!");
-  sound(600);
- }catch(e){say("Không thể lưu game trên thiết bị này!")}
-}
-function loadGame(){
- try{
-  let s=JSON.parse(localStorage.getItem("minhcraftSave"));
-  if(!s){say("Chưa có bản lưu!");return}
-  world=s.world;inventory=s.inventory;player=s.player;
-  day=s.day;mapType=s.mapType;mode=s.mode;
-  monsters=s.monsters||[];
-  document.getElementById("map").value=mapType;
-  document.getElementById("mode").value=mode;
-  renderInventory();say("Đã tải thế giới!");
- }catch(e){say("Lỗi tải bản lưu!")}
-}
-function hold(id,key){
- let b=document.getElementById(id);
- b.addEventListener("pointerdown",e=>{e.preventDefault();keys[key]=true});
- ["pointerup","pointerleave","pointercancel"].forEach(ev=>
-  b.addEventListener(ev,()=>keys[key]=false));
-}
-hold("left","left");hold("right","right");
-document.getElementById("jump").addEventListener("pointerdown",e=>{
- e.preventDefault();
- if(player.ground){player.vy=-10;player.ground=false;sound(400)}
-});
-document.addEventListener("keydown",e=>{
- if(["ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();
- if(e.key==="ArrowLeft"||e.key.toLowerCase()==="a")keys.left=true;
- if(e.key==="ArrowRight"||e.key.toLowerCase()==="d")keys.right=true;
- if((e.key===" "||e.key==="ArrowUp"||e.key.toLowerCase()==="w")&&player.ground){
-  player.vy=-10;player.ground=false;
+ if(keys.Space&&camera.position.y<=1.71)vy=.22;
+
+ playerBody.position.set(camera.position.x,0,camera.position.z);
+ playerBody.rotation.y=yaw;
+
+ if(performance.now()-lastSync>80&&channel){
+  lastSync=performance.now();
+  channel.send({
+   type:'broadcast',event:'state',
+   payload:{
+    id:myId,name:nickname,
+    x:camera.position.x,z:camera.position.z,yaw
+   }
+  });
  }
- if(e.key.toLowerCase()==="f")attack();
+}
+
+function animate(){
+ requestAnimationFrame(animate);
+ update();
+ renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
 });
-document.addEventListener("keyup",e=>{
- if(e.key==="ArrowLeft"||e.key.toLowerCase()==="a")keys.left=false;
- if(e.key==="ArrowRight"||e.key.toLowerCase()==="d")keys.right=false;
-});
-newWorld();
-renderInventory();
-setInterval(update,1000/60);
-draw();
 </script>
 </body>
 </html>
